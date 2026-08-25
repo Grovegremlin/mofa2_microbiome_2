@@ -1,0 +1,82 @@
+1) have created this > pyenv virtualenv 3.11.13 mofa2_microbiome 
+
+2) If you install new CLI tools in this (or any) virtualenv in the future, run pyenv rehash afterward to make them available
+
+3) In the taxonomic_profiles.tsv, the numbers indicate the proportion at each heirarchical taxonomic rank. So for kingdom, generally "k__Bacteria" is nearly 100% of the counts.
+
+4) you can see a break down of the metadata in the "hmp2_metadata_2018-08-20.csv" file. 
+
+** HYPOTHESIS GENE ** 5) I am interested in (1) If the dietary questions are accurate/significant, looking at whether this statistically influenced the microbiome and clinical notes.
+
+5) I am looking into the proteomics stuff, there are different types of data, I have downloaded the "Stricter combination (2pep-pro + 1p_FDR): Recommended starting point.
+Cleaner, higher-confidence protein features → less noise in your input matrix → MOFA2 is more likely to find meaningful shared latent factors across omics layers rather than being distracted by false proteins"
+5a) The proteins are detected using mass spectrometry > "protein-level spectral counts" > https://www.youtube.com/watch?v=D77pACc0uF8 (watched 8 minutes)
+5b) For the proteomics there are many zeros, and this is a problem for mofa2 apparently because it generally means there was not evidence of the proteins existance. So
+
+6) The quantities are semi-quantitative. Some important bits of info > Different proteins ionize with different efficiencies > Longer/more detectable proteins tend to give more peptides 
+
+** HYPOTHESIS ** 7) Analyse the protein stuff 
+
+7a) The 'Contaminants' are not significant proteins. Also many of the top proteins detected in general are 'house keeping proteins' meaning they are of not much significance for analysis
+7b) You can see some analysis here > 'proteomics_top10.png' and here > 'proteomics_filtering.png'
+
+8) I am starting to look at the metagenomics parts. See the breakdown here > "transcript_data_explanation.png" > the numbers refer to this > "How much of the microbial DNA in the sample matches this gene family (RPK)"
+8a) Further more > DNA-based detection tells you the organism was there (or its DNA was), but not necessarily if it was alive/active at sampling
+8b) This uses Reads Per Kilobase, for classying a gene you need to get reads within that gene over a certain length, this would be called "reads", because the "reads" are proportional to the size of the gene you have to adjust for gene size / 
+Therefore you divide the reads by the gene size. This is what "Reads Per Kilobase" is. > 
+8c) I have already downloaded the transcriptomic_profiles part. 
+
+9) I am going to look into "Metabolomics" > sugars, amino acids, lipids, nucleotides, organic acids, secondary metabolites, etc.
+9a) I am interested in the data contained in the file > Intensity is proportional to the abundance of the molecule in the
+    sample, but IS NOT an absolute concentration because:
+      • Different molecules ionise with different efficiencies
+      • Suppression/enhancement effects vary by matrix
+      • Values are therefore RELATIVE (semi-quantitative)  
+9b) For a better explanation of the QC for the Metabolomics > see the "/QC_for_metabolomics.png" screenshot
+
+10) I am looking back over the genefamilies.tsv data, because it only contained 80 ish samples, 
+10a) I will just continue using this, as I just want to attempt to use the tool. I got claude to do some normalizing, label editing, some other filtering and log transformations
+
+11) overall I have looked at 1) proteomics ("Proteomics") 2) taxonomic_profiles ("Metagenomics") 3) gene familes ("Metagenomics") 4) serology ( "Serology")
+11a) a)  genefamilies.tsv b) hmp2_metadata_2018-08-20.csv (yes) c) HMP2_proteomics_2pep-pro_1p_FDR_5ppm.tsv d) hmp2_serology_Compiled_ELISA_Data.tsv e) taxonomic_profiles.tsv f) HMP2_metabolomics_w_metadata.biom
+
+12) Before I start using the mofa2 tooling on the data I have looked over. I want to clarify what this model does, what data I should use and clarify some terms.
+12a) Latent factors are hidden, unobserved variables inferred from measurable data
+12b) You can see the break down of what mofa2 does here > "/mofa_notes_1.md" 
+
+13) Below will mark which parts of the data I have changed (normlised/filtered for mofa2)
+13a) 1) "gene_families.tsv" > "genefamilies_mofa2.csv" > I have then looked into how this data is linked, see "data_join_genefamiliies.png" > some samples are missing
+13a) 2) "HMP2_proteomics_2pep-pro_1p_FDR_5ppm.tsv" > "proteomics_mofa2.csv" > This part is prepared now
+13a) 3) "hmp2_serology_Compiled_ELISA_Data.tsv" > "serology_mofa2.csv" > This part is prepared now
+13a) 4) "taxonomic_profiles.tsv" > "taxonomic_profiles_mofa2.csv" > This part is prepared now
+13a) 5) "HMP2_metabolomics_w_metadata.biom" > "metabolomics_mofa2.csv" > This part is prepared now
+
+14) Now I am up to "Align on shared sample IDs" 
+14) a) I have excluded this > So apparently Genefamilies has no matches with other samples, so may be good to exclude
+14) b) I will exclude the serology due to mismatches in sample collection timing 
+14) c) So i have excluded serology and genefamilies
+14) d) The reasoning can be shown below 
+"""
+
+  Layer	Samples covered	% of master
+  taxonomic	1,638 / 1,917	85.4%
+  metabolomics	546 / 1,917	28.5%
+  proteomics	450 / 1,917	23.5%
+  genefamilies	82 / 1,917	4.3%
+
+"""
+
+15) 1) so to clarify the 
+    Samples = the individual people
+    Views = the three different types of measurements you made on those people:
+      Proteomics → proteins
+      Taxonomic → microbes
+      Metabolomics → small molecules (metabolites)
+    Features = the individual things you measured inside each view
+    Factors = the patterns the model discovered (group of features)
+
+16) The product are seen below: 
+  1. variance_explained.png  — R² per factor per view (heatmap)
+  2. factor_scatter.png      — Factor 1 vs Factor 2 coloured by diagnosis
+  3. factor_metadata_corr.png — Spearman r between factors and clinical metadata
+  4. top_weights_fN.png      — Top weighted features per view for the top 3 factors

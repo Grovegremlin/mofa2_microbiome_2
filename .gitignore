@@ -1,0 +1,6 @@
+*.tsv
+*.tsv*
+*.biom
+*.biom*
+*.csv
+.DS_Store
